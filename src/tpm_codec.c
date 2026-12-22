@@ -1095,6 +1095,12 @@ TSS_DispatchCmd(
         cmdCtx->CmdSize = TSS_BuildCommand(cmdCode, handles, numHandles, sessions, numSessions,
             cmdCtx->ParamBuffer, cmdCtx->ParamSize, cmdCtx->CmdBuffer, sizeof(cmdCtx->CmdBuffer));
 
+        if (cmdCtx->CmdSize == 0)
+        {
+            LogError("Failed to build command 0x%08X", cmdCode);
+            return TPM_RC_COMMAND_SIZE;
+        }
+
         cmdCtx->RespSize = sizeof(cmdCtx->RespBuffer);
         res = TSS_SendCommand(tpm, cmdCtx->CmdBuffer, cmdCtx->CmdSize, cmdCtx->RespBuffer, (INT32*)&cmdCtx->RespSize);
         if (res != TSS_SUCCESS)
@@ -1297,7 +1303,15 @@ TSS_BuildCommand(
     //
     if (params && paramsSize)
     {
-        // 27
+        // Refuse to build a command whose parameters do not fit the buffer:
+        // BYTE_Array_Marshal() would skip the copy but still report the full
+        // count, and cmdSize would then point past the end of cmdBuffer.
+        if ((UINT32)paramsSize > (UINT32)bufCapacity)
+        {
+            LogError("Parameter block (%d bytes) does not fit the command buffer (%d bytes left)",
+                     paramsSize, bufCapacity);
+            return 0;
+        }
         cmdSize += BYTE_Array_Marshal(params, &cmdBuffer, &bufCapacity, paramsSize);
     }
 
