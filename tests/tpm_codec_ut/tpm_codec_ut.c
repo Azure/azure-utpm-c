@@ -845,17 +845,20 @@ BEGIN_TEST_SUITE(tpm_codec_ut)
     {
         //arrange
         TPM_HANDLE handle = TEST_TPMI_DH_OBJECT;
-        BYTE params[16] = { 0 };
+        INT32 remaining_after_handle = 86;
+        BYTE params[87] = { 0 };
         BYTE cmd_buffer[100] = { 0 };
 
         STRICT_EXPECTED_CALL(UINT16_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(2);
         STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(4);
         STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(4);
-        STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(4);
+        STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG))
+            .CopyOutArgumentBuffer_size(&remaining_after_handle, sizeof(remaining_after_handle))
+            .SetReturn(4);
 
         //act
         UINT32 cmdSize = TSS_BuildCommand(TPM_CC_HMAC, &handle, 1, NULL, 0,
-            params, sizeof(cmd_buffer) + 1, cmd_buffer, sizeof(cmd_buffer));
+            params, sizeof(params), cmd_buffer, sizeof(cmd_buffer));
 
         //assert
         ASSERT_ARE_EQUAL(uint32_t, 0, cmdSize);
