@@ -1238,6 +1238,7 @@ TSS_BuildCommand(
         || (!handles && numHandles)
         || (!sessions && numSessions)
         || (!params && paramsSize)
+        || (paramsSize < 0)
         || (bufCapacity < 0)
         || (!cmdBuffer || (((UINT32)bufCapacity) < STD_RESPONSE_HEADER)))
     {
@@ -1272,6 +1273,14 @@ TSS_BuildCommand(
     //
     if (numSessions > 0)
     {
+        // The reserved size field is backfilled below without a capacity check,
+        // so it has to be known to fit before it is reserved.
+        if (bufCapacity < (INT32)sizeof(UINT32))
+        {
+            LogError("Authorization area size does not fit the command buffer (%d bytes left)", bufCapacity);
+            return 0;
+        }
+
         // Do not know the size of the authorization area yet.
         // Remeber the place to marshal it, and marshal a placeholder value for now.
         BYTE   *pAuthSize = cmdBuffer; //t-sdks-
@@ -1299,6 +1308,16 @@ TSS_BuildCommand(
     }
 
     //
+    // A command whose header, handles or authorization area have already
+    // exhausted the buffer cannot be built, even when it has no parameters.
+    //
+    if (bufCapacity < 0)
+    {
+        LogError("Command header (%d bytes) does not fit the command buffer", cmdSize);
+        return 0;
+    }
+
+    //
     // Marshal parameters, if any
     //
     if (params && paramsSize)
@@ -1306,7 +1325,7 @@ TSS_BuildCommand(
         // Refuse to build a command whose parameters do not fit the buffer:
         // BYTE_Array_Marshal() would skip the copy but still report the full
         // count, and cmdSize would then point past the end of cmdBuffer.
-        if ((UINT32)paramsSize > (UINT32)bufCapacity)
+        if (paramsSize > bufCapacity)
         {
             LogError("Parameter block (%d bytes) does not fit the command buffer (%d bytes left)",
                      paramsSize, bufCapacity);
