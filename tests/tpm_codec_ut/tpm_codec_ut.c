@@ -867,6 +867,26 @@ BEGIN_TEST_SUITE(tpm_codec_ut)
         //cleanup
     }
 
+    TEST_FUNCTION(TSS_BuildCommand_authorization_size_does_not_fit_fail)
+    {
+        TSS_SESSION session = { 0 };
+        TSS_SESSION* sessions[] = { &session };
+        INT32 remaining_after_header = 2;
+        BYTE cmd_buffer[12] = { 0 };
+
+        STRICT_EXPECTED_CALL(UINT16_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(2);
+        STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG)).SetReturn(4);
+        STRICT_EXPECTED_CALL(UINT32_Marshal(IGNORED_ARG, IGNORED_ARG, IGNORED_ARG))
+            .CopyOutArgumentBuffer_size(&remaining_after_header, sizeof(remaining_after_header))
+            .SetReturn(4);
+
+        UINT32 cmdSize = TSS_BuildCommand(TPM_CC_HMAC, NULL, 0, sessions, 1,
+            NULL, 0, cmd_buffer, sizeof(cmd_buffer));
+
+        ASSERT_ARE_EQUAL(uint32_t, 0, cmdSize);
+        ASSERT_ARE_EQUAL(char_ptr, umock_c_get_expected_calls(), umock_c_get_actual_calls());
+    }
+
     TEST_FUNCTION(TPM2_HMAC_succeed)
     {
         //arrange
